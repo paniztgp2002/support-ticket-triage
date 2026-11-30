@@ -1,4 +1,4 @@
-"""Small retriever over the help-centre knowledge base (TF-IDF + cosine similarity).
+"""Small retriever over the help-centre knowledge base (word + character TF-IDF, cosine similarity).
 
 The knowledge base is tiny, so TF-IDF is fast, needs no GPU and no external service,
 and is easy to inspect. Swapping in a vector database is listed under future work.
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.pipeline import FeatureUnion
 
 from triage.data import normalize_text
 
@@ -39,7 +40,14 @@ def load_passages(kb_dir: Path = KB_DIR) -> list[Passage]:
 class Retriever:
     def __init__(self, kb_dir: Path = KB_DIR):
         self.passages = load_passages(kb_dir)
-        self.vectorizer = TfidfVectorizer(preprocessor=normalize_text, ngram_range=(1, 2), sublinear_tf=True)
+        # Word n-grams match exact phrasing; character n-grams match word variants
+        # ("recognise" vs "recognised") and typos, which word-only TF-IDF misses.
+        self.vectorizer = FeatureUnion(
+            [
+                ("word", TfidfVectorizer(preprocessor=normalize_text, ngram_range=(1, 2), sublinear_tf=True)),
+                ("char", TfidfVectorizer(preprocessor=normalize_text, analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
+            ]
+        )
         corpus = [f"{p.title}. {p.text}" for p in self.passages]
         self.matrix = self.vectorizer.fit_transform(corpus)
 

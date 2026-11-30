@@ -26,6 +26,12 @@ def test_reply_leaves_out_weakly_related_passages():
     assert "stolen" not in body["suggested_reply"]
 
 
+def test_fraud_reply_uses_the_fraud_article():
+    body = client.post("/triage", json={"text": "there are payments on my card I didn't make"}).json()
+    assert body["sources"][0]["source"] == "lost_or_stolen_card.md"
+    assert "declined" not in body["suggested_reply"]
+
+
 def test_messy_input_with_typos():
     body = client.post("/triage", json={"text": "  my CARD hasnt arived yet!!! "}).json()
     assert body["intent"] in {"card_arrival", "card_delivery_estimate"}

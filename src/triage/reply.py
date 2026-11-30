@@ -28,11 +28,12 @@ RELATIVE_SCORE_CUTOFF = 0.5
 
 
 def relevant_passages(passages: list[Passage], cutoff: float = RELATIVE_SCORE_CUTOFF) -> list[Passage]:
-    """Keep only passages scoring at least `cutoff` times the best score, so weak matches don't leak into replies."""
+    """Keep passages from the best-matching article that score at least `cutoff` times the best score,
+    so loosely related facts from other articles don't leak into replies."""
     if not passages:
         return []
-    best = passages[0].score
-    return [p for p in passages if p.score >= best * cutoff]
+    best = passages[0]
+    return [p for p in passages if p.source == best.source and p.score >= best.score * cutoff]
 
 
 def extractive_reply(passages: list[Passage]) -> str:
