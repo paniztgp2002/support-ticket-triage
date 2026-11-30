@@ -21,6 +21,11 @@ def test_card_arrival_is_answered_automatically():
     assert body["sources"][0]["source"] == "card_delivery.md"
 
 
+def test_reply_leaves_out_weakly_related_passages():
+    body = client.post("/triage", json={"text": "I still haven't received my new card, it's been two weeks"}).json()
+    assert "stolen" not in body["suggested_reply"]
+
+
 def test_messy_input_with_typos():
     body = client.post("/triage", json={"text": "  my CARD hasnt arived yet!!! "}).json()
     assert body["intent"] in {"card_arrival", "card_delivery_estimate"}
