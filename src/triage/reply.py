@@ -24,13 +24,24 @@ SYSTEM_PROMPT = (
 )
 
 
+RELATIVE_SCORE_CUTOFF = 0.5
+
+
+def relevant_passages(passages: list[Passage], cutoff: float = RELATIVE_SCORE_CUTOFF) -> list[Passage]:
+    """Keep only passages scoring at least `cutoff` times the best score, so weak matches don't leak into replies."""
+    if not passages:
+        return []
+    best = passages[0].score
+    return [p for p in passages if p.score >= best * cutoff]
+
+
 def extractive_reply(passages: list[Passage]) -> str:
-    facts = " ".join(p.text for p in passages[:2])
+    facts = " ".join(p.text for p in relevant_passages(passages)[:2])
     return f"Thanks for reaching out. {facts}"
 
 
 def llm_reply(question: str, passages: list[Passage], api_key: str, timeout: float = 20.0) -> str:
-    context = "\n".join(f"[{i + 1}] ({p.title}) {p.text}" for i, p in enumerate(passages))
+    context = "\n".join(f"[{i + 1}] ({p.title}) {p.text}" for i, p in enumerate(relevant_passages(passages)))
     response = httpx.post(
         API_URL,
         headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},

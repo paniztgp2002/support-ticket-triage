@@ -68,6 +68,14 @@ def get_retriever() -> Retriever:
     return Retriever()
 
 
+@app.on_event("startup")
+def warm_up() -> None:
+    """Load the model and build the retriever at startup so the first request isn't slow."""
+    if MODEL_PATH.exists():
+        get_model()
+        get_retriever()
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
