@@ -1,0 +1,12 @@
+{
+  "query_only": {
+    "hit@1": 0.9,
+    "hit@3": 0.967,
+    "n": 30
+  },
+  "query_plus_predicted_intent": {
+    "hit@1": 0.9,
+    "hit@3": 0.967,
+    "n": 30
+  }
+}

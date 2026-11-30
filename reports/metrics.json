@@ -1,0 +1,48 @@
+{
+  "deployed": "tfidf_logreg",
+  "results": [
+    {
+      "model": "tfidf_logreg",
+      "accuracy": 0.9156,
+      "macro_f1": 0.9158,
+      "train_seconds": 24.6,
+      "latency_ms_per_query": 1.45,
+      "model_size_mb": 24.0
+    },
+    {
+      "model": "tfidf_linear_svm",
+      "accuracy": 0.912,
+      "macro_f1": 0.912,
+      "train_seconds": 3.2,
+      "latency_ms_per_query": 1.4,
+      "model_size_mb": 24.0
+    }
+  ],
+  "thresholds": [
+    {
+      "threshold": 0.0,
+      "auto_handled": 1.0,
+      "accuracy_on_auto_handled": 0.916
+    },
+    {
+      "threshold": 0.2,
+      "auto_handled": 0.989,
+      "accuracy_on_auto_handled": 0.922
+    },
+    {
+      "threshold": 0.35,
+      "auto_handled": 0.954,
+      "accuracy_on_auto_handled": 0.937
+    },
+    {
+      "threshold": 0.5,
+      "auto_handled": 0.908,
+      "accuracy_on_auto_handled": 0.957
+    },
+    {
+      "threshold": 0.7,
+      "auto_handled": 0.815,
+      "accuracy_on_auto_handled": 0.98
+    }
+  ]
+}

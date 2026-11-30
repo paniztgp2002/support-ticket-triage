@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Ticket Triage</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#2f5bea; --bg:#f7f8fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:40px 20px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 24px; }
+  textarea { width:100%; min-height:90px; padding:12px; font:inherit; border:1px solid var(--line); border-radius:8px; resize:vertical; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 20px; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); padding:8px 18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .label { font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .value { font-weight:600; margin-top:2px; }
+  .high { color:#c0392b; } .ok { color:#1e8449; }
+  .src { font-size:.9rem; color:var(--muted); margin:6px 0; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Support Ticket Triage</h1>
+  <p class="lead">Classifies a customer message into one of 77 intents, routes it to a team, and drafts a reply grounded in help-centre articles. Low-confidence or sensitive tickets go to a human. <a href="/docs">API docs</a></p>
+
+  <textarea id="text" placeholder="Type a customer message...">I still haven't received my new card, it's been two weeks</textarea>
+  <div class="row">
+    <button class="primary" id="go">Triage</button>
+    <button class="ex">my top up is stuck pending</button>
+    <button class="ex">there are payments on my card I didn't make</button>
+    <button class="ex">why do you need my ID?</button>
+    <button class="ex">what's the weather today</button>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+const out = document.getElementById('out');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function run() {
+  out.innerHTML = '<div class="card">Working...</div>';
+  try {
+    const res = await fetch('/triage', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text: document.getElementById('text').value})});
+    const d = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="card">Error: ${esc(JSON.stringify(d.detail))}</div>`; return; }
+    out.innerHTML = `
+      <div class="card grid">
+        <div><div class="label">Intent</div><div class="value">${esc(d.intent)}</div></div>
+        <div><div class="label">Confidence</div><div class="value">${(d.confidence*100).toFixed(1)}%</div></div>
+        <div><div class="label">Team</div><div class="value">${esc(d.team)}</div></div>
+        <div><div class="label">Priority</div><div class="value ${d.priority==='high'?'high':''}">${esc(d.priority)}</div></div>
+        <div><div class="label">Handling</div><div class="value ${d.escalate_to_human?'high':'ok'}">${d.escalate_to_human?'Human ('+esc(d.escalation_reason)+')':'Auto-reply'}</div></div>
+        <div><div class="label">Latency</div><div class="value">${d.latency_ms} ms</div></div>
+      </div>
+      ${d.suggested_reply ? `<div class="card"><div class="label">Suggested reply (${esc(d.reply_generator)})</div><p>${esc(d.suggested_reply)}</p></div>` : ''}
+      <div class="card"><div class="label">Retrieved help articles</div>${d.sources.map(s=>`<div class="src"><b>${esc(s.title)}</b> (${s.score}): ${esc(s.text)}</div>`).join('')}</div>`;
+  } catch (e) { out.innerHTML = `<div class="card">Request failed: ${esc(e)}</div>`; }
+}
+document.getElementById('go').onclick = run;
+document.querySelectorAll('.ex').forEach(b => b.onclick = () => { document.getElementById('text').value = b.textContent; run(); });
+</script>
+</body>
+</html>

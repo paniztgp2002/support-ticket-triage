@@ -1,0 +1,31 @@
+query,expected_source
+I still haven't received my new card,card_delivery.md
+how do I activate my card,card_delivery.md
+when will my card arrive,card_delivery.md
+my card was stolen what do I do,lost_or_stolen_card.md
+there are payments I don't recognise on my card,lost_or_stolen_card.md
+I think my card details were compromised,lost_or_stolen_card.md
+my pin is blocked,pin.md
+how do I change my pin,pin.md
+I forgot my passcode,pin.md
+my top up is stuck pending,top_ups.md
+is there a fee to top up by card,top_ups.md
+my top up failed,top_ups.md
+how do I set up auto top up,top_ups.md
+my transfer hasn't arrived,transfers.md
+how long does an international transfer take,transfers.md
+can I cancel a transfer,transfers.md
+how do I receive money from my employer,transfers.md
+the exchange rate on my payment looks wrong,fees_and_exchange.md
+why was I charged for an ATM withdrawal,fees_and_exchange.md
+which currencies can I hold,fees_and_exchange.md
+I'm still waiting for my refund,refunds_and_disputes.md
+I was charged twice for the same thing,refunds_and_disputes.md
+why do you need to verify my identity,identity_verification.md
+my identity verification keeps failing,identity_verification.md
+why was my card payment declined,declined_payments.md
+contactless isn't working,declined_payments.md
+how do I change my address,account.md
+I want to close my account,account.md
+how old do I need to be to open an account,account.md
+can I use google pay,top_ups.md
