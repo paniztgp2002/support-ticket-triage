@@ -7,12 +7,14 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+import httpx
 import joblib
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from triage import __version__
+from triage.agent import AgentUnavailable, make_tools, run_agent
 from triage.reply import draft_reply
 from triage.retrieval import Retriever
 from triage.routing import route
@@ -83,7 +85,12 @@ def index():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": MODEL_PATH.exists(), "version": __version__}
+    return {
+        "status": "ok",
+        "model_loaded": MODEL_PATH.exists(),
+        "agent_available": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "version": __version__,
+    }
 
 
 @app.post("/triage", response_model=TriageOut)
@@ -127,3 +134,30 @@ def triage(ticket: TicketIn) -> TriageOut:
         sources=[Source(**p.__dict__) for p in passages],
         latency_ms=round((time.perf_counter() - start) * 1000, 1),
     )
+
+
+class AgentStep(BaseModel):
+    tool: str
+    input: dict
+    output: dict | list
+
+
+class AgentOut(BaseModel):
+    reply: str
+    escalated: bool
+    escalation: dict | None
+    steps: list[AgentStep]
+    latency_ms: float
+
+
+@app.post("/agent", response_model=AgentOut)
+def agent(ticket: TicketIn) -> AgentOut:
+    """Agent mode: the LLM chooses which tools to call (classify, search, escalate) and in what order."""
+    start = time.perf_counter()
+    try:
+        result = run_agent(ticket.text.strip(), make_tools(get_model(), get_retriever()))
+    except AgentUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"LLM call failed: {exc}")
+    return AgentOut(**result, latency_ms=round((time.perf_counter() - start) * 1000, 1))
