@@ -1,0 +1,77 @@
+{
+  "result": {
+    "model": "distilbert-base-uncased",
+    "accuracy": 0.9191,
+    "macro_f1": 0.9193,
+    "train_seconds": 199.1,
+    "train_device": "Tesla T4",
+    "latency_ms_per_query": 56.28,
+    "model_size_mb": 268.8
+  },
+  "validation": {
+    "best_val_accuracy": 0.917
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 3.0248,
+      "val_accuracy": 0.754
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.8233,
+      "val_accuracy": 0.884
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3272,
+      "val_accuracy": 0.914
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1729,
+      "val_accuracy": 0.916
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.1065,
+      "val_accuracy": 0.917
+    }
+  ],
+  "thresholds": [
+    {
+      "threshold": 0.0,
+      "auto_handled": 1.0,
+      "accuracy_on_auto_handled": 0.919
+    },
+    {
+      "threshold": 0.2,
+      "auto_handled": 0.998,
+      "accuracy_on_auto_handled": 0.92
+    },
+    {
+      "threshold": 0.35,
+      "auto_handled": 0.99,
+      "accuracy_on_auto_handled": 0.926
+    },
+    {
+      "threshold": 0.5,
+      "auto_handled": 0.964,
+      "accuracy_on_auto_handled": 0.94
+    },
+    {
+      "threshold": 0.7,
+      "auto_handled": 0.921,
+      "accuracy_on_auto_handled": 0.961
+    }
+  ],
+  "settings": {
+    "model": "distilbert-base-uncased",
+    "epochs": 5,
+    "batch_size": 32,
+    "lr": 5e-05,
+    "max_length": 64,
+    "seed": 42,
+    "output_dir": "/content/support-ticket-triage/models/transformer"
+  }
+}
