@@ -47,10 +47,22 @@ All numbers come from `python -m triage.train` and `python -m triage.evaluate_re
 
 ## Trade-offs I made
 
-- **Classic ML over a transformer.** The TF-IDF model is about 1.4 ms per query on a CPU, trains in under a minute, and fits on a free hosting tier. A fine-tuned transformer would likely gain a few points of accuracy but needs more memory and is slower and more expensive to serve. `python -m triage.train --with-embeddings` adds a sentence-embedding model to the comparison so the trade-off can be measured, not guessed.
+- **Classic ML over a transformer.** The TF-IDF model is about 1.4 ms per query on a CPU, trains in under a minute, and fits on a free hosting tier. To measure the alternative instead of guessing, `python -m triage.train_transformer` fine-tunes DistilBERT on the same data and compares accuracy, CPU latency, size and coverage in `reports/model_comparison.md` (see "Classic ML vs transformer" below).
 - **Logistic regression over SVM.** Almost the same accuracy, but it gives probabilities, which the escalation logic needs.
 - **Escalate instead of guess.** Fraud and account-closure tickets always go to a person even when the model is confident; a reply is still drafted to save the agent time.
 - **Word-only retrieval missed paraphrases.** "Payments I didn't make" matched the declined-payments article instead of the fraud one, because "recognised" and "recognise" are different words to TF-IDF. Adding character n-grams fixed this, and with them the predicted-intent hint started to help (93.8% to 100% top-1). Before that change, the hint made no difference.
+
+## Classic ML vs transformer
+
+`src/triage/train_transformer.py` fine-tunes DistilBERT (5 epochs, learning rate 5e-5, max length 64). It holds out 10% of the training data to pick the best epoch, so the test set is used only once. Latency is measured on a CPU, one query at a time, because that is how the API serves requests. The deployed model is not changed by this script.
+
+Training takes a few minutes on a GPU. The easiest way to run it is the Colab notebook in `notebooks/fine_tune_distilbert_colab.ipynb`, which trains both models on the same machine and writes `reports/model_comparison.md`.
+
+```bash
+pip install -e ".[transformer]"
+python -m triage.train
+python -m triage.train_transformer
+```
 
 ## What I'd improve next
 
@@ -107,6 +119,9 @@ src/triage/
   reply.py                LLM reply with extractive fallback
   api.py                  FastAPI service
   evaluate_retrieval.py   retrieval hit rates
+  train_transformer.py    fine-tune DistilBERT for comparison
+  compare_models.py       classic vs transformer comparison table
+notebooks/                Colab notebook for GPU fine-tuning
 knowledge_base/           help-centre articles (fictional company)
 tests/                    API tests and retrieval evaluation set
 ```
