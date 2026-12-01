@@ -22,6 +22,14 @@
   .high { color:#c0392b; } .ok { color:#1e8449; }
   .src { font-size:.9rem; color:var(--muted); margin:6px 0; }
   a { color:var(--accent); }
+  .modes { display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px; background:#fff; margin-bottom:12px; }
+  .modes button { border:none; border-radius:999px; padding:6px 14px; }
+  .modes button.on { background:var(--ink); color:#fff; }
+  .modes button:disabled { opacity:.45; cursor:not-allowed; }
+  .step { border-left:3px solid var(--accent); padding:6px 0 6px 12px; margin:10px 0; }
+  .step b { font-family:ui-monospace,Menlo,monospace; font-size:.9rem; }
+  .step pre { margin:6px 0 0; white-space:pre-wrap; font-size:.8rem; color:var(--muted); max-height:140px; overflow:auto; }
+  .note { font-size:.85rem; color:var(--muted); margin:0 0 12px; }
 </style>
 </head>
 <body>
@@ -29,6 +37,11 @@
   <h1>Support Ticket Triage</h1>
   <p class="lead">Classifies a customer message into one of 77 intents, routes it to a team, and drafts a reply grounded in help-centre articles. Low-confidence or sensitive tickets go to a human. <a href="/docs">API docs</a></p>
 
+  <div class="modes">
+    <button id="m-pipeline" class="on">Pipeline</button>
+    <button id="m-agent" title="">Agent mode</button>
+  </div>
+  <p class="note" id="mode-note">Pipeline: fixed steps (classify, route, retrieve, reply).</p>
   <textarea id="text" placeholder="Type a customer message...">I still haven't received my new card, it's been two weeks</textarea>
   <div class="row">
     <button class="primary" id="go">Triage</button>
@@ -42,7 +55,45 @@
 <script>
 const out = document.getElementById('out');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let mode = 'pipeline';
+const notes = {
+  pipeline: 'Pipeline: fixed steps (classify, route, retrieve, reply).',
+  agent: 'Agent mode: the LLM decides which tools to call (classify, search, escalate) and in what order.',
+};
+function setMode(m) {
+  mode = m;
+  document.getElementById('m-pipeline').classList.toggle('on', m === 'pipeline');
+  document.getElementById('m-agent').classList.toggle('on', m === 'agent');
+  document.getElementById('mode-note').textContent = notes[m];
+}
+document.getElementById('m-pipeline').onclick = () => setMode('pipeline');
+document.getElementById('m-agent').onclick = () => setMode('agent');
+fetch('/health').then(r => r.json()).then(h => {
+  if (!h.agent_available) {
+    const b = document.getElementById('m-agent');
+    b.disabled = true; b.title = 'Agent mode needs an API key on the server';
+  }
+}).catch(() => {});
+
+async function runAgent() {
+  out.innerHTML = '<div class="card">Agent is working...</div>';
+  try {
+    const res = await fetch('/agent', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text: document.getElementById('text').value})});
+    const d = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="card">Error: ${esc(typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail))}</div>`; return; }
+    out.innerHTML = `
+      <div class="card grid">
+        <div><div class="label">Handling</div><div class="value ${d.escalated?'high':'ok'}">${d.escalated?'Escalated to '+esc((d.escalation||{}).team||'human'):'Answered by agent'}</div></div>
+        <div><div class="label">Tool calls</div><div class="value">${d.steps.length}</div></div>
+        <div><div class="label">Latency</div><div class="value">${d.latency_ms} ms</div></div>
+      </div>
+      <div class="card"><div class="label">Reply</div><p>${esc(d.reply)}</p></div>
+      <div class="card"><div class="label">Agent steps</div>${d.steps.map((s,i)=>`<div class="step"><b>${i+1}. ${esc(s.tool)}</b>(${esc(JSON.stringify(s.input))})<pre>${esc(JSON.stringify(s.output, null, 2))}</pre></div>`).join('')}</div>`;
+  } catch (e) { out.innerHTML = `<div class="card">Request failed: ${esc(e)}</div>`; }
+}
+
 async function run() {
+  if (mode === 'agent') return runAgent();
   out.innerHTML = '<div class="card">Working...</div>';
   try {
     const res = await fetch('/triage', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text: document.getElementById('text').value})});
