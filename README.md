@@ -47,7 +47,7 @@ All numbers come from `python -m triage.train` and `python -m triage.evaluate_re
 
 ## Trade-offs I made
 
-- **Classic ML over a transformer.** The TF-IDF model is about 1.4 ms per query on a CPU, trains in under a minute, and fits on a free hosting tier. To measure the alternative instead of guessing, `python -m triage.train_transformer` fine-tunes DistilBERT on the same data and compares accuracy, CPU latency, size and coverage in `reports/model_comparison.md` (see "Classic ML vs transformer" below).
+- **Classic ML over a transformer.** The TF-IDF model is about 1.4 ms per query on a CPU, trains in under a minute, and fits on a free hosting tier. I measured the alternative instead of guessing: a fine-tuned DistilBERT was only 0.35 points more accurate (about 11 more correct answers out of 3,079), but 6.6x slower per query on CPU and 11x larger. That gain doesn't justify the serving cost, so the API keeps the TF-IDF model (details in "Classic ML vs transformer" below).
 - **Logistic regression over SVM.** Almost the same accuracy, but it gives probabilities, which the escalation logic needs.
 - **Escalate instead of guess.** Fraud and account-closure tickets always go to a person even when the model is confident; a reply is still drafted to save the agent time.
 - **Word-only retrieval missed paraphrases.** "Payments I didn't make" matched the declined-payments article instead of the fraud one, because "recognised" and "recognise" are different words to TF-IDF. Adding character n-grams fixed this, and with them the predicted-intent hint started to help (93.8% to 100% top-1). Before that change, the hint made no difference.
@@ -56,7 +56,23 @@ All numbers come from `python -m triage.train` and `python -m triage.evaluate_re
 
 `src/triage/train_transformer.py` fine-tunes DistilBERT (5 epochs, learning rate 5e-5, max length 64). It holds out 10% of the training data to pick the best epoch, so the test set is used only once. Latency is measured on a CPU, one query at a time, because that is how the API serves requests. The deployed model is not changed by this script.
 
-Training takes a few minutes on a GPU. The easiest way to run it is the Colab notebook in `notebooks/fine_tune_distilbert_colab.ipynb`, which trains both models on the same machine and writes `reports/model_comparison.md`.
+**Results** (Banking77 test set, 3,079 queries; full report in `reports/model_comparison.md`)
+
+| Model | Accuracy | Macro F1 | CPU latency per query | Size | Auto-handled at 0.35 | Accuracy on auto-handled |
+|---|---|---|---|---|---|---|
+| TF-IDF + logistic regression (deployed) | 91.6% | 0.916 | 8.6 ms | 24 MB | 95.4% | 93.7% |
+| DistilBERT, fine-tuned | 91.9% | 0.919 | 56.3 ms | 269 MB | 99.0% | 92.6% |
+
+Both models were measured on the same Colab CPU, which is slower than a laptop, so the TF-IDF latency here is higher than the ~1.4 ms above. DistilBERT trained for 199 seconds on a T4 GPU.
+
+What I took from it:
+
+- **The accuracy gain is small.** 0.35 points from one training run is about 11 more correct answers on 3,079 queries; most remaining errors are the same near-duplicate intents for both models.
+- **Serving cost is much higher.** 6.6x slower per query and 11x larger on disk. With PyTorch on top, it would not fit comfortably in the 512 MB free tier the demo runs on.
+- **DistilBERT is more confident, not more reliable.** At the same 0.35 threshold it auto-handles 99.0% of tickets, but accuracy on those drops to 92.6%. Switching models would mean re-tuning (or calibrating) the escalation threshold, not just swapping the file.
+- **Decision:** keep TF-IDF + logistic regression in production. A transformer becomes worth it if the intents get harder to separate by wording, or if real tickets turn out to be much messier than Banking77.
+
+Training takes a few minutes on a GPU. The easiest way to reproduce it is the Colab notebook in `notebooks/fine_tune_distilbert_colab.ipynb`, which trains both models on the same machine and writes `reports/model_comparison.md`.
 
 ```bash
 pip install -e ".[transformer]"
